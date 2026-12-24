@@ -255,6 +255,10 @@ Primary code paths:
   with idle system sleep allowed, held for the life of the process; any failure leaves the
   app as it was. Time dashboard work in the running app, not only in a script: check the
   process with `ps -o pri= -p <pid>` (4 is napped; the app holds 20 with the opt-out, a terminal script 31).
+- `src/mtga_tracker/tls_certs.py`: `ensure_ca_bundle()`, called first in each entry point's
+  `main`. The packaged macOS app's OpenSSL looks for root certificates at a path that does not
+  exist on a user's Mac, so every `urllib` HTTPS request failed; this points it at certifi's
+  bundle when it has none. A user's own `SSL_CERT_FILE` wins, and Windows is left alone.
 - `src/mtga_tracker/menu_app.py`: PyQt6 menu-bar/tray controller. Its "Live Scoreboard"
   item opens the dashboard's `#/live`; the old Qt log window is a debug fallback. GUI-only;
   guarded by the `gui` extra and skipped in headless test runs.
