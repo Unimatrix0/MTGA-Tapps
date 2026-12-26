@@ -82,6 +82,15 @@ def test_snapshots_of_every_cut_level(game):
     assert lengths[-1] < lengths[0]
 
 
+def test_the_ai_is_told_to_work_out_the_hand_while_it_has_the_draws(game):
+    db_path, game_id = game
+    for level in range(0, ai_prompts.MAX_CUT_LEVEL + 1):
+        user = _build_prompt(db_path, game_id, level=level).user
+        assert ("Draws by turn: " in user) == (level < 6)
+        assert user.count(ai_prompts.TRACK_HAND_NOTE) == (1 if level < 6 else 0)
+    assert ai_prompts.TRACK_HAND_NOTE + "T1 " in _build_prompt(db_path, game_id).user
+
+
 def test_the_first_level_that_fits_is_used(game):
     db_path, game_id = game
     full = _build_prompt(db_path, game_id)

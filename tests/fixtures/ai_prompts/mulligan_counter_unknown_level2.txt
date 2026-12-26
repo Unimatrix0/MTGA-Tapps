@@ -42,6 +42,7 @@ OPPONENT CARDS SEEN
 none
 
 LOG (T = game turn; you and the opponent alternate)
+Your hand is not listed turn by turn. Before you judge a play, work out what you held: start from the kept hand (less any cards put on the bottom), add each card drawn or returned to hand, and take away each card played, cast, discarded or otherwise moved out of it. A land in the draws may have been put straight onto the battlefield by a card; the log says so. Only suggest holding or playing a card you held at that point. If you can't tell whether you held it, say so.
 T1 Opp (life after: you 20, opp 20)
   Opponent: played [Uthros, Titanic Godcore (Land)]
 T2 You (life after: you 20, opp 20)

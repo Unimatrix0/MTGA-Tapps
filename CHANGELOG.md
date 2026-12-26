@@ -159,6 +159,9 @@
 
 ### AI Coach
 
+- **The AI Coach works out your hand.** A game review now tells the AI to follow your hand from
+  the cards you kept, drew and played before it judges a play, and to suggest only cards
+  you held.
 - **More room for long games and large decks.** Hosted game reviews, sideboard
   plans and losses reviews now allow 16,000 estimated input tokens and request
   up to 16,000 output tokens each. Longer requests can cost more. When a hosted

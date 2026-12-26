@@ -1073,6 +1073,9 @@ Primary code paths:
   lines and rules text out of the log, the opponent's draws out and repeats merged, less
   card text, the middle turns one line each (first 4, last 6 and any 5-life swing kept),
   card text only for cast cards, no draws by turn); over budget at 6, `fits` is False.
+  Under the LOG header `TRACK_HAND_NOTE` tells the model to work out the player's hand
+  from the kept hand, draws and log before judging a play (levels 0 to 5; level 6 has no
+  draws to work from).
   A game where either seat has a commander (`_commander_names`, `game_detail`'s
   `card_name`) adds to GAME a "Commanders: you ..., opponent ... (or not seen)." line and
   `BRAWL_NOTE`, keeps both commanders' card text at every level, and from level 3 writes

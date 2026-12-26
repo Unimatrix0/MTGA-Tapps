@@ -367,6 +367,18 @@ def _ranges(numbers: Sequence[int]) -> str:
     return ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
+#: Under the LOG header, while the draws are sent: the hand is not in the
+#: record, but the kept hand, the draws and the log give it.
+TRACK_HAND_NOTE = (
+    "Your hand is not listed turn by turn. Before you judge a play, work out what you held: "
+    "start from the kept hand (less any cards put on the bottom), add each card drawn or "
+    "returned to hand, and take away each card played, cast, discarded or otherwise moved out "
+    "of it. A land in the draws may have been put straight onto the battlefield by a card; the "
+    "log says so. Only suggest holding or playing a card you held at that point. If you can't "
+    "tell whether you held it, say so.\n"
+)
+
+
 def _log_text(turns: List[_Turn], level: int) -> Tuple[str, List[int]]:
     """The log at a cut level, and the turns written as one line each."""
     numbered = [turn for turn in turns if turn.number > 0]
@@ -677,6 +689,7 @@ def game_prompt_from_detail(
             note=note,
             tags=tags,
             question=asked,
+            log_note="" if level >= 6 else TRACK_HAND_NOTE,
         )
         input_chars = len(SYSTEM_GAME) + len(user)
         fits = tokens_for(len(user), chars_per_token) <= budget_tokens
@@ -918,6 +931,7 @@ def _assemble(
     note: str,
     tags: List[str],
     question: str,
+    log_note: str = "",
 ) -> str:
     opening = sections["opening"]
     if draws is not None:
@@ -928,7 +942,9 @@ def _assemble(
         opening,
         sections["mana"],
         sections["opponent"],
-        "LOG (T = game turn; you and the opponent alternate)\n" + (log or "not recorded"),
+        "LOG (T = game turn; you and the opponent alternate)\n"
+        + log_note
+        + (log or "not recorded"),
         "CARD TEXT\n" + ("\n".join(glossary) if glossary else "none"),
     ]
     if note.strip() or tags:

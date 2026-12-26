@@ -216,6 +216,10 @@ the exact text of both (`POST /api/ai-review/preview`).
 - the opponent's cards seen, with the turns they were played or seen;
 - the printed log (`game_events` rows with `visible = 1`) by turn, with both life totals
   after each turn;
+- under the log's heading, an instruction to work out your hand before judging a play
+  (`ai_prompts.TRACK_HAND_NOTE`): from the kept hand, the draws and what the log shows
+  leaving or coming back to it, and to suggest only cards you held. Tapps does not send the
+  hand itself;
 - the rules text, cost and power/toughness of the cards seen in the game (hands, draws,
   cards played, the opponent's cards, cards the log shows cast), from Arena's local card
   database, with Arena's `{oT}` / `{o2oW}` symbols written as `{T}` / `{2}{W}` (basic
@@ -545,7 +549,7 @@ one level at a time until it fits:
 4. the middle turns written as one line each (the cards played), keeping the first 4
    turns, the last 6 and any turn where a life total moved by 5 or more;
 5. card text only for the opponent's cards and the cards cast;
-6. no draws by turn.
+6. no draws by turn, and no instruction to work out your hand (it needs the draws).
 
 **Sideboard plan** (levels 0 to 4): at most 60 of their cards at level 0; then their lands
 left out and at most 40; then cards they showed only once left out, swaps of only the 5
