@@ -10,6 +10,7 @@ import type {
   AiSettings,
   AiUsageMonth,
 } from '../api';
+import { fetchGameHands, type GameHands } from './gameHands';
 
 async function jsonOrError<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -109,9 +110,23 @@ export async function fetchGameReviews(gameId: string, signal?: AbortSignal): Pr
   return reviewJson<AiGameReviews>(await fetch(`/api/ai-review?${query.toString()}`, { signal, cache: 'no-store' }));
 }
 
-function reviewBody(gameId: string, question: string): { kind: 'game'; game_id: string; question?: string } {
+interface GameReviewBody {
+  kind: 'game';
+  game_id: string;
+  question?: string;
+  hands?: GameHands;
+}
+
+/** The estimate, the preview and the request send the same body, so the size shown is the one sent. */
+async function reviewBody(gameId: string, question: string): Promise<GameReviewBody> {
   const trimmed = question.trim();
-  return trimmed ? { kind: 'game', game_id: gameId, question: trimmed } : { kind: 'game', game_id: gameId };
+  const hands = await fetchGameHands(gameId);
+  return {
+    kind: 'game',
+    game_id: gameId,
+    ...(trimmed ? { question: trimmed } : {}),
+    ...(hands ? { hands } : {}),
+  };
 }
 
 /** What a review of this game would send and cost; the tracker makes no request for it. */
@@ -119,7 +134,7 @@ export async function estimateGameReview(gameId: string, question: string, signa
   const response = await fetch('/api/ai-review/estimate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(reviewBody(gameId, question)),
+    body: JSON.stringify(await reviewBody(gameId, question)),
     signal,
   });
   return reviewJson<AiReviewEstimate>(response);
@@ -127,13 +142,13 @@ export async function estimateGameReview(gameId: string, question: string, signa
 
 /** Exactly what would be sent. */
 export async function previewGameReview(gameId: string, question: string): Promise<string> {
-  const body = await reviewJson<{ text: string }>(await post('/api/ai-review/preview', reviewBody(gameId, question)));
+  const body = await reviewJson<{ text: string }>(await post('/api/ai-review/preview', await reviewBody(gameId, question)));
   return body.text;
 }
 
 /** Start a review; the job as it starts. */
 export async function startGameReview(gameId: string, question: string): Promise<AiReviewJob> {
-  return reviewJson<AiReviewJob>(await post('/api/ai-review/start', reviewBody(gameId, question)));
+  return reviewJson<AiReviewJob>(await post('/api/ai-review/start', await reviewBody(gameId, question)));
 }
 
 export async function fetchReviewJob(jobId: string, signal?: AbortSignal): Promise<AiReviewJob | null> {

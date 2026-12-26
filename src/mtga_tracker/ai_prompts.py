@@ -557,10 +557,11 @@ def build_game_prompt(
     chars_per_token: float,
     max_tokens: int,
     level: Optional[int] = None,
+    hands: Optional[ai_hands.Hands] = None,
 ) -> Prompt:
     """The game's prompt, cut until it fits ``budget_tokens`` (the user
     message measured at ``chars_per_token``); ``level`` builds that cut
-    level only. Raises LookupError for an unknown game and ``NameLeft`` when
+    level only. ``hands`` is the player's hand by turn, from the page. Raises LookupError for an unknown game and ``NameLeft`` when
     a name survives in the free text."""
     from .dashboard import game_detail
 
@@ -575,7 +576,7 @@ def build_game_prompt(
         max_tokens=max_tokens,
         level=level,
         lands=lands,
-        hands=ai_hands.hands_for_game(Path(db_path), game_id, detail.get("drawn") or []),
+        hands=hands,
     )
 
 
@@ -594,7 +595,7 @@ def game_prompt_from_detail(
     """The game's prompt from ``game_detail``'s payload and the submitted
     list. ``lands`` (names stored with the type Land) lets a Brawl game's
     deep cuts write its lands as a count. ``hands`` is the player's hand by
-    turn (``ai_hands``), None when the record doesn't give it."""
+    turn (``ai_hands``), None when the page sent none."""
     game = detail.get("game") or {}
     me = detail.get("player") or {}
     opp = detail.get("opponent") or {}
@@ -638,6 +639,7 @@ def game_prompt_from_detail(
         name for hand in detail.get("mulligan_hands") or [] for name in _names(hand["cards"])
     ]
     log_cast = _log_cast_names(detail.get("timeline") or [])
+    hands = hands.named(set(known) | log_cast) if hands is not None else None
     seen_names += sorted(log_cast)
     # Brawl: both commanders' text goes at every cut level.
     commanders = set(_commander_names(me)) | set(_commander_names(opp))

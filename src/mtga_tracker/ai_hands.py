@@ -1,17 +1,15 @@
-"""The player's hand on each turn, for the AI Coach's game review.
+"""The player's hand on each turn, in the AI Coach's game review.
 
-The replay data records every card that moves. Following the player's cards
-into and out of the hand gives the hand at any point, the same way the replay
-viewer draws it. A wrong hand is worse than none, so a record with a gap gives
-no hands at all and the prompt goes without them.
+The game page works the hands out with the replay viewer's own board state
+(``ui/src/ai/gameHands.ts``) and sends them with the request, so there is one
+piece of code that follows a hand. This module checks what the page sent and
+writes it into the prompt.
 """
 
 import re
-import sqlite3
-from collections import Counter, OrderedDict
+from collections import Counter
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import AbstractSet, Any, Dict, List, Optional, Tuple
 
 UNKNOWN = "unknown card"
 
@@ -26,6 +24,10 @@ NOTE = (
 BOTH_TURNS_LEVEL = 1
 #: From this cut level on no hand is sent.
 NO_HANDS_LEVEL = 6
+
+MAX_TURNS = 500
+MAX_CARDS = 250
+MAX_NAME = 200
 
 _SUFFIX = re.compile(r"\s+\([^()]*\)$")
 
@@ -43,105 +45,53 @@ class Hands:
     by_turn: Dict[int, TurnHand]
     final: TurnHand
 
+    def named(self, known: AbstractSet[str]) -> "Hands":
+        """The same hands with only the game's own card names in them: any other
+        text the page sent reads "unknown card" and never reaches the prompt."""
 
-def hands_from_stream(
-    stream: Dict[str, Any], drawn: Iterable[Dict[str, Any]] = ()
-) -> Optional[Hands]:
-    """The hands of a replay stream (docs/REPLAY_FORMAT.md), or None when the
-    record has a gap. ``drawn`` is ``game_detail``'s list of drawn cards: a
-    spell in it that the stream never moves out of the library or into the hand
-    is such a gap. Lands are not checked: the list also holds lands a card put
-    straight onto the battlefield, which were never in the hand."""
-    seat = stream.get("player_seat")
-    cards = stream.get("cards") or {}
-    if seat is None:
+        def name(card: str) -> str:
+            plain = _SUFFIX.sub("", card)
+            return next((n for n in (plain, plain.split(" // ")[0]) if n in known), UNKNOWN)
+
+        def checked(hand: TurnHand) -> TurnHand:
+            return TurnHand(tuple(name(card) for card in hand.cards), hand.lands)
+
+        return Hands({turn: checked(h) for turn, h in self.by_turn.items()}, checked(self.final))
+
+
+def _count(value: Any, most: int) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= most:
+        raise ValueError("The hands sent with this game can't be read.")
+    return value
+
+
+def _hand(value: Any) -> TurnHand:
+    cards = value.get("cards") if isinstance(value, dict) else None
+    if not isinstance(cards, list) or len(cards) > MAX_CARDS:
+        raise ValueError("The hands sent with this game can't be read.")
+    for card in cards:
+        if card is not None and (not isinstance(card, str) or len(card) > MAX_NAME):
+            raise ValueError("The hands sent with this game can't be read.")
+    return TurnHand(tuple(card or UNKNOWN for card in cards), _count(value.get("lands"), 1000))
+
+
+def clean_hands(value: Any) -> Optional[Hands]:
+    """The ``hands`` of a request (``{turns: [{turn, cards, lands}], end: {cards,
+    lands}}``), None when the page sent none; ValueError when it is not that."""
+    if value is None:
         return None
-    hand: "OrderedDict[Any, Optional[str]]" = OrderedDict()
-    lands: set = set()
-    arrived: "Counter[str]" = Counter()
+    turns = value.get("turns") if isinstance(value, dict) else None
+    if not isinstance(turns, list) or len(turns) > MAX_TURNS:
+        raise ValueError("The hands sent with this game can't be read.")
     by_turn: Dict[int, TurnHand] = {}
-    settled = False
-    had_hand = False
-
-    def name(card: Any) -> str:
-        found = (cards.get(card) or {}).get("name") if card is not None else None
-        return _SUFFIX.sub("", str(found)) if found else UNKNOWN
-
-    def now() -> TurnHand:
-        return TurnHand(tuple(name(card) for card in hand.values()), len(lands))
-
-    turn = 0
-    for event in stream.get("events") or []:
-        kind = event.get("kind")
-        number = int(event.get("turn") or 0)
-        if kind == "turn":
-            # A turn that never reached its main phase keeps its last state.
-            if turn > 0 and not settled:
-                by_turn[turn] = now()
-            turn, settled = number, False
-        elif turn > 0 and not settled and event.get("phase") not in (None, "Phase_Beginning"):
-            by_turn[turn] = now()
-            settled = True
-        if kind == "identity":
-            # Only a card not known yet: a later name for a known one is not trusted.
-            if event.get("obj") in hand and hand[event["obj"]] is None:
-                hand[event["obj"]] = event.get("card")
-        if kind != "move":
-            continue
-        obj, card = event.get("obj"), event.get("card")
-        if event.get("owner") == seat:
-            if event.get("from") == "library" or event.get("to") == "hand":
-                arrived[name(card)] += 1
-            if event.get("from") == "hand":
-                if obj not in hand:
-                    return None
-                del hand[obj]
-            if event.get("to") == "hand":
-                if event.get("inferred"):
-                    return None
-                hand[obj] = card
-                had_hand = True
-        land = (cards.get(card) or {}).get("primary_type") == "Land" if card is not None else False
-        if event.get("to") == "battlefield" and event.get("controller") == seat and land:
-            lands.add(obj)
-        elif event.get("to") == "battlefield" or event.get("from") == "battlefield":
-            lands.discard(obj)
-    if not had_hand or not turn:
-        return None
-    if not settled:
-        by_turn[turn] = now()
-    spells = Counter(
-        _SUFFIX.sub("", str(row.get("display_name")))
-        for row in drawn
-        if row.get("type_category") != "Land"
-        and not str(row.get("display_name")).endswith("(Land)")
-    )
-    if spells - arrived:
-        return None
-    return Hands(by_turn, now())
-
-
-def hands_for_game(
-    db_path: Path, game_id: str, drawn: Iterable[Dict[str, Any]] = ()
-) -> Optional[Hands]:
-    """One game's hands from its replay data (read-only), or None. A game
-    whose replay can't be read is reviewed without them, never refused."""
-    from .replay_builder import build_stream, load_replay_rows
-
-    try:
-        uri = Path(db_path).expanduser().resolve().as_uri() + "?mode=ro"
-        conn = sqlite3.connect(uri, uri=True)
-        try:
-            rows = load_replay_rows(conn, game_id)
-        finally:
-            conn.close()
-        return hands_from_stream(build_stream(rows), drawn) if rows else None
-    except Exception:  # noqa: BLE001 - the hands are an extra, not a requirement
-        return None
+    for turn in turns:
+        hand = _hand(turn)
+        by_turn[_count(turn.get("turn"), 10_000)] = hand
+    return Hands(by_turn, _hand(value.get("end")))
 
 
 def hand_text(hand: TurnHand) -> str:
-    """ "Khan, Vengeful Heart; Swamp x2. Lands in play: 3"."""
+    """ "(3): Khan, Vengeful Heart; Swamp x2. Lands in play: 3"."""
     counts = Counter(hand.cards)
     names = [f"{card} x{n}" if n > 1 else card for card, n in sorted(counts.items())]
     return f"({len(hand.cards)}): {'; '.join(names) or 'empty'}. Lands in play: {hand.lands}"
@@ -167,9 +117,9 @@ __all__: List[str] = [
     "Hands",
     "NOTE",
     "TurnHand",
+    "UNKNOWN",
+    "clean_hands",
     "cut_piece",
     "hand_text",
-    "hands_for_game",
-    "hands_from_stream",
     "turn_line",
 ]

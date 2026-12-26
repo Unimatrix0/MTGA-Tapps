@@ -312,7 +312,9 @@ describe('AI Coach on Game Detail', () => {
     });
     const user = userEvent.setup();
     const fetchMock = vi.mocked(fetch);
-    fetchMock.mockImplementationOnce(async (url, init) => {
+    fetchMock.mockImplementation(async (url, init) => {
+      // The replay is read for the hands; this game has none.
+      if (String(url).startsWith('/api/replay')) return json({ error: 'no events' }, { status: 404 });
       order.push(String(url));
       const body = init?.body ? JSON.parse(String(init.body)) : null;
       calls.push({ path: String(url), body });

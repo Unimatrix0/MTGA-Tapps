@@ -254,6 +254,22 @@ def test_estimate_and_preview_never_open_a_connection(game, monkeypatch):
     assert PLAYER_NAME not in text and OPPONENT_NAME not in text
 
 
+def test_a_preview_carries_the_hands_the_page_sent(game):
+    db_path, game_id = game
+    hand = {"cards": ["Gran-Gran"], "lands": 1}
+    body = {
+        "kind": "game",
+        "game_id": game_id,
+        "hands": {"turns": [{"turn": 2, **hand}], "end": hand},
+    }
+    status, preview = ai_review_api.handle_post("/api/ai-review/preview", body, db_path)
+    assert status == 200
+    assert "  Your hand (1): Gran-Gran. Lands in play: 1\n" in preview["text"]
+    body["hands"] = "Gran-Gran"
+    status, refused = ai_review_api.handle_post("/api/ai-review/preview", body, db_path)
+    assert status == 400 and "can't be read" in refused["error"]
+
+
 def test_a_local_estimate_is_free(game):
     db_path, game_id = game
     _settings(deck_ai={"DECK_LLM_PROVIDER": "ollama", "DECK_LLM_OLLAMA_MODEL": "small:8b"})

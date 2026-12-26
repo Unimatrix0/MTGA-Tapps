@@ -1073,11 +1073,14 @@ Primary code paths:
   lines and rules text out of the log, the opponent's draws out and repeats merged, less
   card text, the middle turns one line each (first 4, last 6 and any 5-life swing kept),
   card text only for cast cards, no draws by turn); over budget at 6, `fits` is False.
-  Each turn in the LOG starts with the player's hand and lands in play, from
-  `ai_hands.hands_for_game` (`src/mtga_tracker/ai_hands.py`): the replay stream's moves in
-  and out of the hand, read after the beginning phase, plus the hand at the end. It fails
-  closed: a card leaving the hand untracked, one inferred into it, a drawn spell the stream
-  never moves, or any error gives None and the prompt is as it was without hands. Both
+  Each turn in the LOG starts with the player's hand and lands in play, plus the
+  hand at the end. One piece of code follows a hand, the replay viewer's reducer:
+  `ui/src/ai/gameHands.ts` (`handsByTurn` over `buildTimeline` / `stateAt`, read as each main
+  phase begins; null when a card left the hand untracked, was inferred into it or was only
+  counted) and `aiApi.ts` sends it as `hands` with every game estimate, preview and start.
+  Don't write a second one in Python. `src/mtga_tracker/ai_hands.py` checks what was sent
+  (`clean_hands`, 400 when malformed; `Hands.named` lets only the game's own card names
+  into the prompt) and writes the lines. No `hands`, no lines. Both
   players' turns at levels 0 and 1, the player's own at 2 to 5 (not on one-line turns),
   none at 6, so no game that fit before is refused. The losses review has no hands.
   A game where either seat has a commander (`_commander_names`, `game_detail`'s
@@ -1198,7 +1201,7 @@ Primary code paths:
   and 3 next steps. Every text field is cut to `MAX_FIELD_CHARS` (2,000); JSON with
   nothing usable left after the checks is `plain`. Nothing retries.
 - `src/mtga_tracker/ai_review_api.py`: the AI Coach's routes and its one job, for the
-  kinds `game` (`{kind, game_id, question?}`), `sideboard` (`{kind, deck, group |
+  kinds `game` (`{kind, game_id, question?, hands?}`), `sideboard` (`{kind, deck, group |
   opponent_deck}`) and `losses` (`{kind, deck, n?, group? | opponent_deck?}`, `n` 5, 10
   or 20, 10 when left out; neither opponent field for every opponent). `GET
   /api/ai-review/status` (always answers: switches, provider, `context_tokens`,

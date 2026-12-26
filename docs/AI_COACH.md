@@ -218,10 +218,10 @@ the exact text of both (`POST /api/ai-review/preview`).
   after each turn;
 - your hand on each turn, as it was when that turn's main phase began (after the draw), with
   the lands you had in play, and your hand at the end ("Your hand (3): Khan, Vengeful Heart;
-  Swamp x2. Lands in play: 3"). `ai_hands.py` works it out from the replay data's card moves,
-  so a land a card put straight onto the battlefield is never counted as one you held. When
-  the record has a gap (an old game, a card that left the hand without ever being seen in
-  it) no hands are sent at all;
+  Swamp x2. Lands in play: 3"). The game page reads it from the replay viewer's own board
+  state (`ui/src/ai/gameHands.ts` over `replay/reducer.ts`), so it is the hand the replay
+  shows. When the replay can't follow every card of your hand (a card that left it without
+  ever being seen in it, for one) no hands are sent at all;
 - the rules text, cost and power/toughness of the cards seen in the game (hands, draws,
   cards played, the opponent's cards, cards the log shows cast), from Arena's local card
   database, with Arena's `{oT}` / `{o2oW}` symbols written as `{T}` / `{2}{W}` (basic
@@ -623,7 +623,8 @@ record cannot show the opponent's hand, the order of either library, why the pla
 play, or the whole board (whether a creature was tapped is known only when the log says
 so). Models can misread a rule (which is why card text is sent), get sequencing, mana and
 combat math wrong, and invent cards; the checks above remove the worst of these, not all.
-A losses review reads short summaries, not whole games, and has no hands. Not built: any link to a site that sells lessons, or to a marketplace.
+A losses review reads short summaries, not whole games, and has no hands. Not built: a view
+of the hand on each turn, and any link to a site that sells lessons, or to a marketplace.
 
 ## Routes
 
@@ -644,7 +645,7 @@ large 400. Errors answer `{error, error_code, hint?}`.
 | `POST /api/ai-review/cancel` | `{job}` or `{id}` (or nothing: any running job); `{cancelled}`. |
 | `POST /api/ai-review/remove` | `{id}`, `{kind}` or `{all: true}`; `{removed, counts}`. |
 
-`estimate`, `preview` and `start` take `{kind: "game", game_id, question?}`, `{kind:
+`estimate`, `preview` and `start` take `{kind: "game", game_id, question?, hands?}`, `{kind:
 "sideboard", deck, group | opponent_deck}` (`opponent_deck` one name or a list of up to
 50) or `{kind: "losses", deck, n?, group? | opponent_deck?}` (`n` 5, 10 or 20, 10 when left
 out; neither opponent field means every opponent).

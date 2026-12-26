@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from . import ai_prompts, ai_replies, ai_reviews, ai_settings, ai_store
+from . import ai_hands, ai_prompts, ai_replies, ai_reviews, ai_settings, ai_store
 from .ai_losses import DEFAULT_LOSSES, LOSS_COUNTS, TooFewLosses, letter
 from .ai_review_lists import MAX_NAME, game_list, losses_list, sideboard_list
 from .ai_review_lists import tables_ready as _tables_ready
@@ -212,7 +212,8 @@ def _opponent(payload: Dict[str, Any], deck: str) -> Dict[str, Any]:
 
 
 def _clean_payload(payload: Any) -> Tuple[str, Dict[str, Any], Optional[str]]:
-    """(kind, target, question): the target is ``{game_id}`` for a game,
+    """(kind, target, question): the target is ``{game_id}`` for a game
+    (with ``hands``, an ``ai_hands.Hands``, when the page sent them),
     ``{deck, group}`` or ``{deck, names}`` for a sideboard plan, and ``{deck,
     n}`` with or without ``group`` / ``names`` for a losses review."""
     if not isinstance(payload, dict):
@@ -233,10 +234,15 @@ def _clean_payload(payload: Any) -> Tuple[str, Dict[str, Any], Optional[str]]:
     game_id = str(payload.get("game_id") or "").strip()
     if not game_id or len(game_id) > 200:
         raise Refused("Say which game: game_id.")
+    try:
+        hands = ai_hands.clean_hands(payload.get("hands"))
+    except ValueError as exc:
+        raise Refused(str(exc)) from exc
     question = payload.get("question")
     if question is not None and not isinstance(question, str):
         raise Refused("The question must be text.")
-    return kind, {"game_id": game_id}, ai_prompts.clean_question(question)
+    target = {"game_id": game_id, "hands": hands} if hands else {"game_id": game_id}
+    return kind, target, ai_prompts.clean_question(question)
 
 
 def _build(
@@ -278,6 +284,7 @@ def _build(
             budget_tokens=budget,
             chars_per_token=chars_per_token,
             max_tokens=max_tokens,
+            hands=target.get("hands"),
         )
     except MissingList as exc:
         raise NoDecklist(str(exc)) from exc
