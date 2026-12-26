@@ -164,6 +164,10 @@
   can stay with the cards you had. When a game's record has a gap, the AI is told to work
   your hand out from the cards you kept, drew and played. Settings → AI → Game review has
   **Your hand on each turn** to pick that for every game.
+- Fixed "Could not reach Google. Check the connection." (and the same for every other hosted
+  provider) in the packaged Mac app. The app had no root certificates to check the
+  provider's certificate against, so AI requests, model lists, AI prices and card-data
+  downloads could fail while the connection was fine.
 - **More room for long games and large decks.** Hosted game reviews, sideboard
   plans and losses reviews now allow 16,000 estimated input tokens and request
   up to 16,000 output tokens each. Longer requests can cost more. When a hosted
