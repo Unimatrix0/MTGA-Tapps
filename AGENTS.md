@@ -1073,6 +1073,13 @@ Primary code paths:
   lines and rules text out of the log, the opponent's draws out and repeats merged, less
   card text, the middle turns one line each (first 4, last 6 and any 5-life swing kept),
   card text only for cast cards, no draws by turn); over budget at 6, `fits` is False.
+  Each turn in the LOG starts with the player's hand and lands in play, from
+  `ai_hands.hands_for_game` (`src/mtga_tracker/ai_hands.py`): the replay stream's moves in
+  and out of the hand, read after the beginning phase, plus the hand at the end. It fails
+  closed: a card leaving the hand untracked, one inferred into it, a drawn spell the stream
+  never moves, or any error gives None and the prompt is as it was without hands. Both
+  players' turns at levels 0 and 1, the player's own at 2 to 5 (not on one-line turns),
+  none at 6, so no game that fit before is refused. The losses review has no hands.
   A game where either seat has a commander (`_commander_names`, `game_detail`'s
   `card_name`) adds to GAME a "Commanders: you ..., opponent ... (or not seen)." line and
   `BRAWL_NOTE`, keeps both commanders' card text at every level, and from level 3 writes

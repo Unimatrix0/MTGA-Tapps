@@ -216,6 +216,12 @@ the exact text of both (`POST /api/ai-review/preview`).
 - the opponent's cards seen, with the turns they were played or seen;
 - the printed log (`game_events` rows with `visible = 1`) by turn, with both life totals
   after each turn;
+- your hand on each turn, as it was when that turn's main phase began (after the draw), with
+  the lands you had in play, and your hand at the end ("Your hand (3): Khan, Vengeful Heart;
+  Swamp x2. Lands in play: 3"). `ai_hands.py` works it out from the replay data's card moves,
+  so a land a card put straight onto the battlefield is never counted as one you held. When
+  the record has a gap (an old game, a card that left the hand without ever being seen in
+  it) no hands are sent at all;
 - the rules text, cost and power/toughness of the cards seen in the game (hands, draws,
   cards played, the opponent's cards, cards the log shows cast), from Arena's local card
   database, with Arena's `{oT}` / `{o2oW}` symbols written as `{T}` / `{2}{W}` (basic
@@ -538,14 +544,15 @@ one level at a time until it fits:
 
 1. resolved stack lines dropped, and long rules text inside log lines shortened to
    "[Card] ability";
-2. the opponent's "drew a card" lines dropped, and repeated lines merged ("(x3)");
+2. the opponent's "drew a card" lines dropped, repeated lines merged ("(x3)"), and your hand
+   given on your own turns only;
 3. less card text: mana-only lands and cards seen only in a mulligan left out; in a Brawl
    game your main deck's lands are written as a count ("…; and 38 lands") when that is
    shorter, and the commanders' text stays at every level;
 4. the middle turns written as one line each (the cards played), keeping the first 4
    turns, the last 6 and any turn where a life total moved by 5 or more;
 5. card text only for the opponent's cards and the cards cast;
-6. no draws by turn.
+6. no draws by turn and no hands.
 
 **Sideboard plan** (levels 0 to 4): at most 60 of their cards at level 0; then their lands
 left out and at most 40; then cards they showed only once left out, swaps of only the 5
@@ -616,8 +623,7 @@ record cannot show the opponent's hand, the order of either library, why the pla
 play, or the whole board (whether a creature was tapped is known only when the log says
 so). Models can misread a rule (which is why card text is sent), get sequencing, mana and
 combat math wrong, and invent cards; the checks above remove the worst of these, not all.
-A losses review reads short summaries, not whole games. Not built: a view of the hand on
-each turn, and any link to a site that sells lessons, or to a marketplace.
+A losses review reads short summaries, not whole games, and has no hands. Not built: any link to a site that sells lessons, or to a marketplace.
 
 ## Routes
 

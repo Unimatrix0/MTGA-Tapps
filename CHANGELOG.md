@@ -159,6 +159,9 @@
 
 ### AI Coach
 
+- **The AI Coach knows your hand.** A game review now sends the cards you held on each turn
+  and your lands in play, worked out from the same card moves the replay uses, so its advice
+  can stay with the cards you had. When a game's record has a gap, no hands are sent.
 - **More room for long games and large decks.** Hosted game reviews, sideboard
   plans and losses reviews now allow 16,000 estimated input tokens and request
   up to 16,000 output tokens each. Longer requests can cost more. When a hosted

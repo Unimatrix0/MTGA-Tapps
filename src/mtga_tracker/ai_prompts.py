@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from . import name_scrub, review_store
+from . import ai_hands, name_scrub, review_store
 from .name_scrub import NameLeft
 
 PROMPT_VERSION = 1
@@ -367,8 +367,11 @@ def _ranges(numbers: Sequence[int]) -> str:
     return ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
-def _log_text(turns: List[_Turn], level: int) -> Tuple[str, List[int]]:
-    """The log at a cut level, and the turns written as one line each."""
+def _log_text(
+    turns: List[_Turn], level: int, hands: Optional[ai_hands.Hands] = None
+) -> Tuple[str, List[int]]:
+    """The log at a cut level, and the turns written as one line each. With
+    ``hands`` every turn that is not one line starts with the player's hand."""
     numbered = [turn for turn in turns if turn.number > 0]
     keep: Set[int] = set()
     if level >= 4:
@@ -386,7 +389,12 @@ def _log_text(turns: List[_Turn], level: int) -> Tuple[str, List[int]]:
         if turn.number == 0 and not lines:
             continue
         out.append(_turn_head(turn))
+        held = ai_hands.turn_line(hands, turn.number, own=turn.whose == "You", level=level)
+        if held:
+            out.append(f"  {held}")
         out.extend(f"  {line}" for line in lines)
+    if hands is not None and level < ai_hands.NO_HANDS_LEVEL:
+        out.append(f"Your hand at the end {ai_hands.hand_text(hands.final)}")
     return "\n".join(out), folded
 
 
@@ -567,6 +575,7 @@ def build_game_prompt(
         max_tokens=max_tokens,
         level=level,
         lands=lands,
+        hands=ai_hands.hands_for_game(Path(db_path), game_id, detail.get("drawn") or []),
     )
 
 
@@ -580,10 +589,12 @@ def game_prompt_from_detail(
     max_tokens: int,
     level: Optional[int] = None,
     lands: Optional[Set[str]] = None,
+    hands: Optional[ai_hands.Hands] = None,
 ) -> Prompt:
     """The game's prompt from ``game_detail``'s payload and the submitted
     list. ``lands`` (names stored with the type Land) lets a Brawl game's
-    deep cuts write its lands as a count."""
+    deep cuts write its lands as a count. ``hands`` is the player's hand by
+    turn (``ai_hands``), None when the record doesn't give it."""
     game = detail.get("game") or {}
     me = detail.get("player") or {}
     opp = detail.get("opponent") or {}
@@ -655,7 +666,7 @@ def game_prompt_from_detail(
     best: Optional[Prompt] = None
     levels = range(0, MAX_CUT_LEVEL + 1) if level is None else [int(level)]
     for level in levels:
-        log, folded = _log_text(turns, level)
+        log, folded = _log_text(turns, level, hands)
         glossary = []
         for name in sorted(texts):
             text = texts[name]
@@ -677,6 +688,9 @@ def game_prompt_from_detail(
             note=note,
             tags=tags,
             question=asked,
+            log_note=(
+                ai_hands.NOTE if hands is not None and level < ai_hands.NO_HANDS_LEVEL else ""
+            ),
         )
         input_chars = len(SYSTEM_GAME) + len(user)
         fits = tokens_for(len(user), chars_per_token) <= budget_tokens
@@ -685,7 +699,7 @@ def game_prompt_from_detail(
             user=user,
             input_chars=input_chars,
             cut_level=level,
-            cut_text=_cut_text(level, folded, lands_counted=lands_counted),
+            cut_text=_cut_text(level, folded, lands_counted=lands_counted, hands=hands),
             fits=fits,
             max_tokens=max_tokens,
             scope={
@@ -701,7 +715,13 @@ def game_prompt_from_detail(
     return best
 
 
-def _cut_text(level: int, folded: Sequence[int], *, lands_counted: bool = False) -> Optional[str]:
+def _cut_text(
+    level: int,
+    folded: Sequence[int],
+    *,
+    lands_counted: bool = False,
+    hands: Optional[ai_hands.Hands] = None,
+) -> Optional[str]:
     if level <= 0:
         return None
     pieces = ["the log without resolved lines or repeated rules text"]
@@ -719,6 +739,9 @@ def _cut_text(level: int, folded: Sequence[int], *, lands_counted: bool = False)
         pieces.append("your lands as a count")
     if level >= 6:
         pieces.append("no draws by turn")
+    held = ai_hands.cut_piece(hands, level)
+    if held:
+        pieces.append(held)
     text = "; ".join(pieces)
     return text[0].upper() + text[1:]
 
@@ -918,6 +941,7 @@ def _assemble(
     note: str,
     tags: List[str],
     question: str,
+    log_note: str = "",
 ) -> str:
     opening = sections["opening"]
     if draws is not None:
@@ -928,7 +952,9 @@ def _assemble(
         opening,
         sections["mana"],
         sections["opponent"],
-        "LOG (T = game turn; you and the opponent alternate)\n" + (log or "not recorded"),
+        "LOG (T = game turn; you and the opponent alternate)\n"
+        + log_note
+        + (log or "not recorded"),
         "CARD TEXT\n" + ("\n".join(glossary) if glossary else "none"),
     ]
     if note.strip() or tags:
