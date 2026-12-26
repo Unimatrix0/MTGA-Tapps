@@ -1041,6 +1041,7 @@ def _gemini_complete(
     usage: _Usage,
     sent: List[int],
     retry_tokens: int,
+    json_reply: bool = False,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Gemini generateContent, tolerant of thinking models. Returns (text,
     finish_reason).
@@ -1048,8 +1049,10 @@ def _gemini_complete(
     Gemini bills its thinking as output and counts it against
     maxOutputTokens: a model that thinks past the cap answers with no text at
     all (finishReason MAX_TOKENS), and the thinking is still billed. Ask for
-    low effort where supported. A model that refuses it with HTTP 400 gets
-    the request once more without it. Only Deck AI retries an empty
+    low effort where supported. ``json_reply`` turns on Gemini's JSON mode: asked
+    for JSON in words alone, a small model now and then sends JSON that doesn't
+    parse, with a normal STOP. A model that refuses either with HTTP 400 gets
+    the request once more without them. Only Deck AI retries an empty
     MAX_TOKENS response. The key goes in a header, never the URL.
     """
     global _last_error
@@ -1058,10 +1061,14 @@ def _gemini_complete(
     headers = {"x-goog-api-key": api_key}
     wait = timeout if timeout is not None else _CLOUD_TIMEOUT
 
-    def _call(tokens: int, level: Optional[str]) -> Tuple[str, Optional[str]]:
-        config: Dict[str, Any] = {"maxOutputTokens": tokens, "temperature": 0.2}
-        if level:
-            config["thinkingConfig"] = {"thinkingLevel": level}
+    extras: Dict[str, Any] = {}
+    if _wants_low_effort("gemini", model):
+        extras["thinkingConfig"] = {"thinkingLevel": "low"}
+    if json_reply:
+        extras["responseMimeType"] = "application/json"
+
+    def _call(tokens: int) -> Tuple[str, Optional[str]]:
+        config: Dict[str, Any] = {"maxOutputTokens": tokens, "temperature": 0.2, **extras}
         body: Dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": config,
@@ -1073,19 +1080,18 @@ def _gemini_complete(
         usage.add_gemini(data)
         return _gemini_text(data)
 
-    level: Optional[str] = "low" if _wants_low_effort("gemini", model) else None
     try:
-        text, finish = _call(max_tokens, level)
+        text, finish = _call(max_tokens)
     except urllib.error.HTTPError as exc:
-        if level and exc.code == 400:
-            # Model rejected the thinking level: drop it for every call.
-            level = None
-            text, finish = _call(max_tokens, level)
+        if extras and exc.code == 400:
+            # Model rejected the thinking level or JSON mode: drop them for every call.
+            extras.clear()
+            text, finish = _call(max_tokens)
         else:
             raise
     if not text and finish == "MAX_TOKENS" and retry_tokens > max_tokens:
         # Only Deck AI gets a larger second attempt.
-        text, finish = _call(retry_tokens, level)
+        text, finish = _call(retry_tokens)
     if not text:
         _last_error = f"empty reply (finishReason={finish})"
         return None, finish
@@ -1242,6 +1248,8 @@ def complete(
                     usage=usage,
                     sent=sent,
                     retry_tokens=retry_tokens,
+                    # A review's prompt asks for JSON; Deck AI's for a name.
+                    json_reply=purpose != "deck_name",
                 )
                 if text is None:
                     error = _last_error

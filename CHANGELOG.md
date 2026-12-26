@@ -159,6 +159,8 @@
 
 ### AI Coach
 
+- Fixed AI Coach reviews with Google (Gemini) sometimes ending in "Google sent incomplete JSON".
+  Tapps now turns on Gemini's JSON mode for reviews.
 - **More room for long games and large decks.** Hosted game reviews, sideboard
   plans and losses reviews now allow 16,000 estimated input tokens and request
   up to 16,000 output tokens each. Longer requests can cost more. When a hosted

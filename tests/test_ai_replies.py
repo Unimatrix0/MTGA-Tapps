@@ -2,7 +2,7 @@
 
 import json
 
-from mtga_tracker.ai_replies import parse_reply
+from mtga_tracker.ai_replies import incomplete_reason, parse_reply
 
 KNOWN = {"Llanowar Elves", "Burst Lightning (Instant)", "Unholy Annex // Ritual Chamber"}
 
@@ -353,3 +353,9 @@ def test_unfinished_object_is_never_plain_but_mana_symbols_are():
     assert _parse('Here is my review:\n```json\n{"moments":[{"turn":1}') is None
     assert _parse('{"verdict": "Lost on turn') is None
     assert _parse("{2}{R} would have been enough.").status == "plain"
+
+
+def test_a_line_break_inside_a_string_is_not_broken_json():
+    reply = '{"verdict": "Lost the race.\nNo blockers.", "moments": []}'
+    assert incomplete_reason(reply) is None
+    assert incomplete_reason(reply[:-1]) == "incomplete JSON"

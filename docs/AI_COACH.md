@@ -446,6 +446,9 @@ tokens in, 1,684 out)", or "(estimated)".
   token limit ends the job, even when all the output went into thinking.
   OpenAI, Grok and Gemini can resend once without the low effort setting
   if the model rejects it with HTTP 400. Only automatic Deck AI retries a 503.
+- **Gemini reviews** turn on JSON mode (`responseMimeType: application/json`), so a
+  reply is JSON that parses. A model that rejects it with HTTP 400 is asked once more
+  without it, in the same resend as the low effort setting.
 - **Local reviews** can retry an empty reply cut off at the token limit once,
   with up to 4,000 output tokens. For Ollama and LM Studio the retry must fit
   the estimated space left in the configured context and allow more tokens
