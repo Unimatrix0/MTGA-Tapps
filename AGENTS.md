@@ -1493,6 +1493,7 @@ Primary code paths:
   (`_gemini_complete`): its thinking is billed as output and counts against
   `maxOutputTokens`, so a model that thinks past the cap answers with no text
   (`finishReason` `MAX_TOKENS`, often no `content` at all; `_gemini_text` reads any shape).
+  Gemini reviews (not Deck AI) set `responseMimeType` `application/json`.
   Every Gemini model but the `-lite` ones is asked for `thinkingConfig.thinkingLevel`
   `low` (`_wants_low_effort`; the lite ones already think minimally or not at all, and a
   model that refuses it with HTTP 400 gets the request once more without it). Only Deck AI

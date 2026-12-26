@@ -168,6 +168,8 @@
   provider) in the packaged Mac app. The app had no root certificates to check the
   provider's certificate against, so AI requests, model lists, AI prices and card-data
   downloads could fail while the connection was fine.
+- Fixed AI Coach reviews with Google (Gemini) sometimes ending in "Google sent incomplete JSON".
+  Tapps now turns on Gemini's JSON mode for reviews.
 - **More room for long games and large decks.** Hosted game reviews, sideboard
   plans and losses reviews now allow 16,000 estimated input tokens and request
   up to 16,000 output tokens each. Longer requests can cost more. When a hosted

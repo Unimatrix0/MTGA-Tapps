@@ -289,6 +289,28 @@ def test_gemini_model_that_refuses_the_thinking_level_is_asked_once_more_without
     assert "thinkingConfig" not in calls[1]["body"]["generationConfig"]
 
 
+@pytest.mark.parametrize("purpose", ["game", "sideboard", "losses", "deck_name"])
+def test_gemini_reviews_use_json_mode(ai_settings_file, monkeypatch, purpose):
+    _gemini(ai_settings_file, "gemini-3.5-flash-lite")
+    calls = _capture(monkeypatch, GEMINI_REPLY)
+    deck_llm.complete("cards", purpose=purpose)
+    config = calls[0]["body"]["generationConfig"]
+    # Deck AI wants a name, not JSON.
+    expected = None if purpose == "deck_name" else "application/json"
+    assert config.get("responseMimeType") == expected
+
+
+def test_gemini_model_that_refuses_json_mode_is_asked_once_more_without_it(
+    ai_settings_file, monkeypatch
+):
+    _gemini(ai_settings_file, "gemini-3.5-flash-lite")
+    calls = _gemini_replies(monkeypatch, [400, GEMINI_REPLY])
+    result = deck_llm.complete("The game log", purpose="game")
+    assert result.text == "An answer" and result.requests == 2
+    assert "responseMimeType" in calls[0]["body"]["generationConfig"]
+    assert "responseMimeType" not in calls[1]["body"]["generationConfig"]
+
+
 def test_gemini_thinking_past_the_budget_is_retried_once_with_more(ai_settings_file, monkeypatch):
     """The reported case: 1,358 thinking tokens against a 1,024 cap, no text."""
     _gemini(ai_settings_file, "gemini-4-hydrogen")

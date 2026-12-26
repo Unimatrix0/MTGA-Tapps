@@ -105,7 +105,8 @@ def _json_object(text: str) -> Optional[dict]:
         return None
     try:
         # Accept prose after the first complete object, never a partial one.
-        value, _ = json.JSONDecoder().raw_decode(text, start)
+        # A raw line break inside a string is let through (strict=False).
+        value, _ = json.JSONDecoder(strict=False).raw_decode(text, start)
     except (ValueError, RecursionError):
         return None
     return value if isinstance(value, dict) else None
