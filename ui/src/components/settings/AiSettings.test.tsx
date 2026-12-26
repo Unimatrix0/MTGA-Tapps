@@ -30,6 +30,7 @@ function aiSettings(overrides: Partial<AiSettings> = {}): AiSettings {
     game_review: true,
     sideboard_plan: true,
     losses_review: true,
+    game_review_hands: 'tapps',
     local_context_tokens: 4096,
     local_timeout_seconds: 600,
     provider_ready: true,
@@ -463,6 +464,21 @@ describe('Settings → AI', () => {
     await user.click(within(losses).getByRole('button', { name: 'Delete' }));
     expect(calls.remove).toEqual([{ kind: 'losses' }]);
     expect(within(card('Game review')).getByRole('switch', { name: 'Game review' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it("picks who works out the hand in a game review", async () => {
+    const calls = stub();
+    const user = userEvent.setup();
+    render(<Harness ai={aiSettings()} />);
+    const game = card('Game review');
+    const choice = within(game).getByRole('combobox', { name: 'Your hand on each turn' });
+    expect(choice).toHaveValue('tapps');
+    expect(within(game).getByText(/Tapps sends the cards you held on each turn/u)).toBeInTheDocument();
+    await user.selectOptions(choice, 'Worked out by the AI');
+    expect(calls.ai).toEqual([{ game_review_hands: 'ai' }]);
+    await waitFor(() => expect(choice).toHaveValue('ai'));
+    expect(within(game).getByText(/The AI is told to follow your hand/u)).toBeInTheDocument();
+    expect(within(card('Losses review')).queryByRole('combobox')).toBeNull();
   });
 
   it("sets a local model's context and wait, and only for a local provider", async () => {

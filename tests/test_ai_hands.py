@@ -44,7 +44,7 @@ def _prompt(db_path, game_id, hands=HANDS, level=None):
 
 def test_each_turn_starts_with_the_hand(game):
     user = _prompt(*game).user
-    assert user.count(ai_hands.NOTE) == 1
+    assert user.count(ai_hands.NOTE) == 1 and ai_hands.TRACK_NOTE not in user
     assert (
         "T4 You (life after: you 20, opp 19)\n"
         "  Your hand (4): Forest x2; Sapling Nursery x2. Lands in play: 1\n"
@@ -67,11 +67,17 @@ def test_the_hands_are_cut_with_the_rest(game):
     assert prompts[6].cut_text.endswith("no draws by turn; no hands by turn")
 
 
-def test_without_hands_the_prompt_has_none(game):
+def test_without_hands_the_ai_is_told_to_work_them_out(game):
+    lengths = []
     for level in range(ai_prompts.MAX_CUT_LEVEL + 1):
         prompt = _prompt(*game, hands=None, level=level)
-        assert "Your hand" not in prompt.user
+        assert "Your hand (" not in prompt.user and ai_hands.NOTE not in prompt.user
+        # Level 6 has no draws to work the hand out from.
+        assert ("Draws by turn: " in prompt.user) == (level < 6)
+        assert prompt.user.count(ai_hands.TRACK_NOTE) == (1 if level < 6 else 0)
         assert "hand" not in (prompt.cut_text or "")
+        lengths.append(len(prompt.user))
+    assert lengths == sorted(lengths, reverse=True)
 
 
 def test_only_the_games_own_cards_are_named(game):

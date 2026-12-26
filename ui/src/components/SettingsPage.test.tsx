@@ -81,6 +81,7 @@ function stubSettings({
       game_review: true,
       sideboard_plan: true,
       losses_review: true,
+      game_review_hands: 'tapps',
       local_context_tokens: 4096,
       local_timeout_seconds: 600,
       provider_ready: true,

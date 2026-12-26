@@ -326,6 +326,11 @@ export function AiSettingsGroup({
                       provider={provider}
                       onDelete={() => void deleteReviews('game', setGameBusy, setGameError)}
                     />
+                    <GameHandsChoice
+                      busy={gameBusy}
+                      value={ai.game_review_hands}
+                      onChange={(next) => void changeAi({ game_review_hands: next }, setGameBusy, setGameError)}
+                    />
                   </div>
                 </Section>
               </AiCard>
@@ -482,6 +487,38 @@ const REVIEW_WORDS = {
   sideboard: { one: 'suggested plan', many: 'suggested plans' },
   losses: { one: 'losses review', many: 'losses reviews' },
 } as const;
+
+/** Who works out the hand on each turn of a game review. */
+function GameHandsChoice({
+  value,
+  busy,
+  onChange,
+}: {
+  value: AiSettings['game_review_hands'];
+  busy: boolean;
+  onChange: (next: AiSettings['game_review_hands']) => void;
+}) {
+  return (
+    <div className="settings-ai-hands">
+      <label className="settings-field">
+        <span>Your hand on each turn</span>
+        <select
+          disabled={busy}
+          value={value}
+          onChange={(event) => onChange(event.target.value as AiSettings['game_review_hands'])}
+        >
+          <option value="tapps">Worked out by Tapps</option>
+          <option value="ai">Worked out by the AI</option>
+        </select>
+      </label>
+      <p className="settings-hint">
+        {value === 'ai'
+          ? 'The AI is told to follow your hand from the cards you kept, drew and played. Shorter to send, but it can lose track.'
+          : 'Tapps sends the cards you held on each turn, from the replay data. If a game has a gap in it, the AI is told to work your hand out instead.'}
+      </p>
+    </div>
+  );
+}
 
 function ReviewDetails({
   ai,

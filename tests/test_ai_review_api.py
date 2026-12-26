@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from mtga_tracker import ai_prompts, ai_review_api, ai_reviews, deck_llm, settings
+from mtga_tracker import ai_hands, ai_prompts, ai_review_api, ai_reviews, deck_llm, settings
 from tests.ai_game_fixtures import OPPONENT_NAME, PLAYER_NAME, load_replay_fixture
 from tests.test_sideboard_plans import _request
 from tests.test_updater import Harness
@@ -264,7 +264,12 @@ def test_a_preview_carries_the_hands_the_page_sent(game):
     }
     status, preview = ai_review_api.handle_post("/api/ai-review/preview", body, db_path)
     assert status == 200
-    assert "  Your hand (1): Gran-Gran. Lands in play: 1\n" in preview["text"]
+    line = "  Your hand (1): Gran-Gran. Lands in play: 1\n"
+    assert line in preview["text"] and ai_hands.TRACK_NOTE not in preview["text"]
+    # Settings → AI → Game review leaves working them out to the AI.
+    _settings(ai={"game_review_hands": "ai"})
+    _status, preview = ai_review_api.handle_post("/api/ai-review/preview", body, db_path)
+    assert line not in preview["text"] and ai_hands.TRACK_NOTE in preview["text"]
     body["hands"] = "Gran-Gran"
     status, refused = ai_review_api.handle_post("/api/ai-review/preview", body, db_path)
     assert status == 400 and "can't be read" in refused["error"]

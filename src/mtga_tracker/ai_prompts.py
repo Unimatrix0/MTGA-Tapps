@@ -595,7 +595,7 @@ def game_prompt_from_detail(
     """The game's prompt from ``game_detail``'s payload and the submitted
     list. ``lands`` (names stored with the type Land) lets a Brawl game's
     deep cuts write its lands as a count. ``hands`` is the player's hand by
-    turn (``ai_hands``), None when the page sent none."""
+    turn (``ai_hands``), None when the AI is to work it out."""
     game = detail.get("game") or {}
     me = detail.get("player") or {}
     opp = detail.get("opponent") or {}
@@ -690,9 +690,7 @@ def game_prompt_from_detail(
             note=note,
             tags=tags,
             question=asked,
-            log_note=(
-                ai_hands.NOTE if hands is not None and level < ai_hands.NO_HANDS_LEVEL else ""
-            ),
+            log_note=ai_hands.log_note(hands, level),
         )
         input_chars = len(SYSTEM_GAME) + len(user)
         fits = tokens_for(len(user), chars_per_token) <= budget_tokens

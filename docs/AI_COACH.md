@@ -97,6 +97,9 @@ card shows its saved answers ("3 saved game reviews"), this month's requests of 
 kind and their cost, and **Delete saved …** behind a confirmation ("The usage log keeps
 what they cost").
 
+The Game review card also has **Your hand on each turn**: whether Tapps or the AI works out
+the hand (see [A game review](#a-game-review)).
+
 Turning a feature off hides its section or button and its saved answers; it deletes
 nothing. Its routes answer 403 until it is on again.
 
@@ -116,8 +119,8 @@ cloud provider with a key, or a local provider with a model chosen.
 ### Restore defaults
 
 Restore defaults turns Deck AI's own switch off (as before) and, in its "AI" step, puts
-the three review switches back on, the local model context back to 4,096 tokens and the
-wait back to 600 seconds. It never changes the master switch: turning AI off is a consent
+the three review switches back on, your hand on each turn back to Worked out by Tapps, the
+local model context back to 4,096 tokens and the wait back to 600 seconds. It never changes the master switch: turning AI off is a consent
 choice, like the key. It also leaves the provider, keys, models, local server addresses,
 saved answers and the usage log as they are.
 
@@ -178,7 +181,8 @@ the month, and of the provider in use (none for a local model).
 ```json
 "deck_ai": { "DECK_LLM_ENABLED": false, "DECK_LLM_PROVIDER": "openai", "…": "…" },
 "ai": { "enabled": true, "game_review": true, "sideboard_plan": true, "losses_review": true,
-        "local_context_tokens": 4096, "local_timeout_seconds": 600 }
+        "game_review_hands": "tapps", "local_context_tokens": 4096,
+        "local_timeout_seconds": 600 }
 ```
 
 The provider, keys, models and Deck AI's own switch stay in `deck_ai`, so nothing migrated.
@@ -221,7 +225,11 @@ the exact text of both (`POST /api/ai-review/preview`).
   Swamp x2. Lands in play: 3"). The game page reads it from the replay viewer's own board
   state (`ui/src/ai/gameHands.ts` over `replay/reducer.ts`), so it is the hand the replay
   shows. When the replay can't follow every card of your hand (a card that left it without
-  ever being seen in it, for one) no hands are sent at all;
+  ever being seen in it, for one) no hands are sent, and an instruction under the log's
+  heading tells the AI to work your hand out from the kept hand, the draws and the log
+  (`ai_hands.TRACK_NOTE`). Settings → AI → Game review → **Your hand on each turn** picks
+  which one is sent: **Worked out by Tapps** (the default) or **Worked out by the AI**,
+  which always sends the instruction;
 - the rules text, cost and power/toughness of the cards seen in the game (hands, draws,
   cards played, the opponent's cards, cards the log shows cast), from Arena's local card
   database, with Arena's `{oT}` / `{o2oW}` symbols written as `{T}` / `{2}{W}` (basic
@@ -552,7 +560,7 @@ one level at a time until it fits:
 4. the middle turns written as one line each (the cards played), keeping the first 4
    turns, the last 6 and any turn where a life total moved by 5 or more;
 5. card text only for the opponent's cards and the cards cast;
-6. no draws by turn and no hands.
+6. no draws by turn, and no hands or instruction to work them out.
 
 **Sideboard plan** (levels 0 to 4): at most 60 of their cards at level 0; then their lands
 left out and at most 40; then cards they showed only once left out, swaps of only the 5

@@ -3,7 +3,9 @@
 The game page works the hands out with the replay viewer's own board state
 (``ui/src/ai/gameHands.ts``) and sends them with the request, so there is one
 piece of code that follows a hand. This module checks what the page sent and
-writes it into the prompt.
+writes it into the prompt. Without hands (the replay has a gap, or the player
+picked that in Settings → AI, ``ai_settings``'s ``game_review_hands``) the
+prompt tells the AI to work the hand out itself.
 """
 
 import re
@@ -20,9 +22,20 @@ NOTE = (
     "you held at that point or drew later that turn.\n"
 )
 
+#: The same line when no hands are sent: the kept hand, the draws and the log
+#: give them.
+TRACK_NOTE = (
+    "Your hand is not listed turn by turn. Before you judge a play, work out what you held: "
+    "start from the kept hand (less any cards put on the bottom), add each card drawn or "
+    "returned to hand, and take away each card played, cast, discarded or otherwise moved out "
+    "of it. A land in the draws may have been put straight onto the battlefield by a card; the "
+    "log says so. Only suggest holding or playing a card you held at that point. If you can't "
+    "tell whether you held it, say so.\n"
+)
+
 #: Past this cut level only the player's own turns carry a hand.
 BOTH_TURNS_LEVEL = 1
-#: From this cut level on no hand is sent.
+#: From this cut level on no hand is sent, nor the draws to work it out from.
 NO_HANDS_LEVEL = 6
 
 MAX_TURNS = 500
@@ -106,6 +119,13 @@ def turn_line(hands: Optional[Hands], number: int, *, own: bool, level: int) -> 
     return f"Your hand {hand_text(hands.by_turn[number])}"
 
 
+def log_note(hands: Optional[Hands], level: int) -> str:
+    """The line under the LOG header at a cut level."""
+    if level >= NO_HANDS_LEVEL:
+        return ""
+    return TRACK_NOTE if hands is None else NOTE
+
+
 def cut_piece(hands: Optional[Hands], level: int) -> Optional[str]:
     """What a cut level leaves out of the hands, for the cut's description."""
     if hands is None or level <= BOTH_TURNS_LEVEL:
@@ -116,10 +136,12 @@ def cut_piece(hands: Optional[Hands], level: int) -> Optional[str]:
 __all__: List[str] = [
     "Hands",
     "NOTE",
+    "TRACK_NOTE",
     "TurnHand",
     "UNKNOWN",
     "clean_hands",
     "cut_piece",
     "hand_text",
+    "log_note",
     "turn_line",
 ]

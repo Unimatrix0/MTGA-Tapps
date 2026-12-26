@@ -937,6 +937,7 @@ Primary code paths:
   `docs/AI_COACH.md` (Names).
 - `src/mtga_tracker/ai_settings.py`: Settings → AI, settings.json section `"ai"`
   (`DEFAULTS`: `enabled`, `game_review`, `sideboard_plan`, `losses_review` on;
+  `game_review_hands` "tapps" of `HANDS_CHOICES` (who works out the hand, `ai_hands`);
   `local_context_tokens` 4096 of `CONTEXT_CHOICES`, `local_timeout_seconds` 600 of
   `TIMEOUT_CHOICES`). `load` fills defaults and reads a bad value as its default; `save`
   takes any subset and raises ValueError on an unknown key or bad value (`POST
@@ -1080,7 +1081,9 @@ Primary code paths:
   counted) and `aiApi.ts` sends it as `hands` with every game estimate, preview and start.
   Don't write a second one in Python. `src/mtga_tracker/ai_hands.py` checks what was sent
   (`clean_hands`, 400 when malformed; `Hands.named` lets only the game's own card names
-  into the prompt) and writes the lines. No `hands`, no lines. Both
+  into the prompt) and writes the lines. Without `hands`, or with
+  `ai_settings`'s `game_review_hands` "ai" (default "tapps"), `TRACK_NOTE` under the LOG
+  header tells the model to work the hand out from the kept hand, draws and log. Both
   players' turns at levels 0 and 1, the player's own at 2 to 5 (not on one-line turns),
   none at 6, so no game that fit before is refused. The losses review has no hands.
   A game where either seat has a commander (`_commander_names`, `game_detail`'s

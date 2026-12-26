@@ -277,6 +277,8 @@ def _build(
                 chars_per_token=chars_per_token,
                 max_tokens=max_tokens,
             )
+        # Settings → AI → Game review: Tapps' hands, or the AI works them out.
+        by_tapps = ai_settings.load(_settings_path())["game_review_hands"] == "tapps"
         return ai_prompts.build_game_prompt(
             Path(db_path),
             target["game_id"],
@@ -284,7 +286,7 @@ def _build(
             budget_tokens=budget,
             chars_per_token=chars_per_token,
             max_tokens=max_tokens,
-            hands=target.get("hands"),
+            hands=target.get("hands") if by_tapps else None,
         )
     except MissingList as exc:
         raise NoDecklist(str(exc)) from exc

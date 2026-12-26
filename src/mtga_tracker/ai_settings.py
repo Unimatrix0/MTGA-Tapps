@@ -1,5 +1,6 @@
 """Settings → AI: the master switch, the review features' switches and the
-local-model limits (settings.json section "ai").
+local-model limits, and who works out the hand in a game review (settings.json
+section "ai").
 
 The provider, its key and model, and Deck AI's own switch stay in the
 "deck_ai" section, as before: nothing migrates. A missing section or key
@@ -16,7 +17,7 @@ it as it is (``restore_defaults``).
 """
 
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 SECTION = "ai"
 DEFAULTS: Dict[str, Any] = {
@@ -24,6 +25,7 @@ DEFAULTS: Dict[str, Any] = {
     "game_review": True,
     "sideboard_plan": True,
     "losses_review": True,
+    "game_review_hands": "tapps",
     "local_context_tokens": 4096,
     "local_timeout_seconds": 600,
 }
@@ -31,16 +33,24 @@ DEFAULTS: Dict[str, Any] = {
 FEATURE_KEYS = {"game": "game_review", "sideboard": "sideboard_plan", "losses": "losses_review"}
 CONTEXT_CHOICES = (4096, 8192, 16384, 32768)
 TIMEOUT_CHOICES = (120, 300, 600, 1200)
+# Who works out the hand on each turn of a game review: Tapps, from the replay
+# data, or the AI, from the kept hand, the draws and the log (ai_hands).
+HANDS_CHOICES = ("tapps", "ai")
 
 _BOOLEAN_KEYS = ("enabled", "game_review", "sideboard_plan", "losses_review")
-_CHOICES = {"local_context_tokens": CONTEXT_CHOICES, "local_timeout_seconds": TIMEOUT_CHOICES}
+_CHOICES: Dict[str, Tuple[Any, ...]] = {
+    "game_review_hands": HANDS_CHOICES,
+    "local_context_tokens": CONTEXT_CHOICES,
+    "local_timeout_seconds": TIMEOUT_CHOICES,
+}
 
 
 def _valid(key: str, value: Any) -> bool:
     if key in _BOOLEAN_KEYS:
         return isinstance(value, bool)
     if key in _CHOICES:
-        return not isinstance(value, bool) and isinstance(value, int) and value in _CHOICES[key]
+        kind = type(_CHOICES[key][0])
+        return type(value) is kind and value in _CHOICES[key]
     return False
 
 
@@ -89,8 +99,8 @@ def feature_enabled(kind: str, path: Optional[Path] = None) -> bool:
 
 
 def restore_defaults(path: Optional[Path] = None) -> None:
-    """Restore defaults' "AI" step: the review switches back on and the local
-    limits back to 4,096 tokens and 600 s. The master switch is a consent
+    """Restore defaults' "AI" step: the review switches back on, the hands worked
+    out by Tapps and the local limits back to 4,096 tokens and 600 s. The master switch is a consent
     choice and is not changed; nor are the key, provider or models."""
     from .settings import merge_settings_section
 

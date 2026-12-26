@@ -2381,6 +2381,8 @@ export interface AiSettings {
   game_review: boolean;
   sideboard_plan: boolean;
   losses_review: boolean;
+  /** Who works out the hand on each turn of a game review: Tapps, or the AI. */
+  game_review_hands: 'tapps' | 'ai';
   local_context_tokens: number;
   local_timeout_seconds: number;
   provider_ready: boolean;

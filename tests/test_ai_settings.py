@@ -53,6 +53,7 @@ def test_missing_and_bad_values_read_as_their_default(settings_file):
                 "local_context_tokens": 5000,
                 "local_timeout_seconds": True,
                 "losses_review": "no",
+                "game_review_hands": "nobody",
             }
         }
     )
@@ -61,7 +62,19 @@ def test_missing_and_bad_values_read_as_their_default(settings_file):
     assert values["local_context_tokens"] == 4096
     assert values["local_timeout_seconds"] == 600
     assert values["losses_review"] is True
+    assert values["game_review_hands"] == "tapps"
     assert values["enabled"] is True
+
+
+def test_who_works_out_the_hand_is_saved_and_restored(settings_file):
+    path, _write = settings_file
+    assert ai_settings.save({"game_review_hands": "ai"}, path)["game_review_hands"] == "ai"
+    for bad in (True, 1, None, "AI", ["ai"]):
+        with pytest.raises(ValueError):
+            ai_settings.save({"game_review_hands": bad}, path)
+    assert ai_settings.load(path)["game_review_hands"] == "ai"
+    ai_settings.restore_defaults(path)
+    assert ai_settings.load(path)["game_review_hands"] == "tapps"
 
 
 def test_save_keeps_the_other_keys_and_sections(settings_file):

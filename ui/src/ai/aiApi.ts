@@ -37,7 +37,7 @@ function post(path: string, body: unknown): Promise<Response> {
 export type AiSettingsChange = Partial<
   Pick<
     AiSettings,
-    'enabled' | 'game_review' | 'sideboard_plan' | 'losses_review' | 'local_context_tokens' | 'local_timeout_seconds'
+    'enabled' | 'game_review' | 'sideboard_plan' | 'losses_review' | 'game_review_hands' | 'local_context_tokens' | 'local_timeout_seconds'
   >
 >;
 
