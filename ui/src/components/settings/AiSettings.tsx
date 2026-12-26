@@ -499,7 +499,7 @@ function GameHandsChoice({
   onChange: (next: AiSettings['game_review_hands']) => void;
 }) {
   return (
-    <div className="settings-ai-hands">
+    <div className="feature-body settings-ai-hands">
       <label className="settings-field">
         <span>Your hand on each turn</span>
         <select

@@ -13817,9 +13817,7 @@ select:not([multiple]):not([size]) {
 }
 
 .settings-ai-hands {
-  display: grid;
   gap: 6px;
-  margin-top: 12px;
 }
 
 .settings-ai-hands .settings-hint {
